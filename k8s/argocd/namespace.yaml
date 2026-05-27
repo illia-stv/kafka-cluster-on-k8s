@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  labels:
+    # Avoid Istio sidecars on Argo CD (gRPC app↔repo-server can break under mesh).
+    istio-injection: disabled

@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - resource-quota.yaml
+  - istio/peer-authentication-mtls.yaml
+  - istio/istio-kiali-namespace-injection.yaml
+  - istio/destinationrule-prometheus-grafana-istio-mutual.yaml
+  - zookeeper/zookeeper-configmap.yaml
+  - zookeeper/zookeeper-service.yaml
+  - zookeeper/zookeeper-statefulset.yaml
+  - kafka/kafka-configmap.yaml
+  - kafka/kafka-service.yaml
+  - kafka/kafka-metrics-service.yaml
+  - kafka/kafka-statefulset.yaml
+  - monitoring/jmx-exporter-configs.yaml
+  - monitoring/prometheus-configmap.yaml
+  - monitoring/prometheus-rbac.yaml
+  - monitoring/prometheus-headless-service.yaml
+  - monitoring/prometheus-statefulset.yaml
+  - monitoring/prometheus-service.yaml
+  - monitoring/grafana/grafana-configmaps.yaml
+  - monitoring/grafana/grafana-deployment.yaml
+  - monitoring/grafana/grafana-service.yaml
+  - client/client-deployment.yaml
+
+configMapGenerator:
+  - name: kafka-python-client-code
+    files:
+      - client/python/producer.py
+      - client/python/consumer.py
+      - client/python/register-avro-schema.sh
+      - client/python/register_avro_schema_once.py
+      - client/python/requirements.txt
+    options:
+      disableNameSuffixHash: true
+  - name: grafana-dashboards
+    files:
+      - monitoring/grafana/kafka-overview-dashboard.json
+      - monitoring/grafana/kafka-requests-replication-dashboard.json
+      - monitoring/grafana/kafka-ingress-egress-dashboard.json
+    options:
+      disableNameSuffixHash: true
+
+# Note: Do not use commonLabels here. It gets merged into StatefulSet
+# selector.matchLabels, and the selector is immutable after creation.
+# Adding labels would break apply on existing clusters. Discovery labels
+# are set directly in each resource's metadata/template where needed.
+

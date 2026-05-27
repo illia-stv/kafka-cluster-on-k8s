@@ -1,0 +1,14 @@
+# Harmless marker for GitOps smoke tests: change `data.marker` (or the annotation),
+# commit + push, then confirm Argo sync updates the live object in the kafka namespace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitops-test-marker
+  namespace: kafka
+  labels:
+    app.kubernetes.io/name: gitops-test-marker
+  annotations:
+    mini-dataproxy-k8s.gitops/sync-test: "v1"
+data:
+  marker: "v1"
+  note: "If you see this ConfigMap in `kubectl get cm -n kafka`, the dev overlay applied."

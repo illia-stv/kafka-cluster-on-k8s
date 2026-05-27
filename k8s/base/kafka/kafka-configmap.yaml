@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafka-config
+  namespace: kafka
+data:
+  server.properties: |
+    # Broker ID will be set dynamically
+    broker.id=${POD_NAME##*-}
+    
+    # Network settings
+    listeners=PLAINTEXT://0.0.0.0:9092
+    advertised.listeners=PLAINTEXT://${POD_NAME}.kafka:9092
+    
+    # Zookeeper connection
+    zookeeper.connect=zookeeper:2181
+    
+    # Log settings
+    log.dirs=/var/lib/kafka/data
+    # Retain data for 2 hours to keep this dev cluster lightweight.
+    log.retention.hours=2
+    log.segment.bytes=1073741824
+    log.retention.check.interval.ms=300000
+    
+    # Replication settings
+    default.replication.factor=3
+    min.insync.replicas=2
+    
+    # Transaction settings
+    transaction.state.log.replication.factor=3
+    transaction.state.log.min.isr=2
+    
+    # Auto create topics
+    auto.create.topics.enable=true
+    
+    # Number of partitions
+    num.partitions=3
+

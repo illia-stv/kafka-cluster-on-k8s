@@ -1,0 +1,18 @@
+# Service for Prometheus to discover and scrape Kafka JMX exporter (port 5555).
+# Endpoints discovery uses the API, so no DNS is required.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-metrics
+  namespace: kafka
+  labels:
+    app: kafka
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - port: 5555
+      targetPort: 5555
+      name: metrics
+  selector:
+    app: kafka

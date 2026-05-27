@@ -1,0 +1,24 @@
+# Argo CD install (namespace argocd). Kept separate from k8s/base so it is not tied to the kafka app namespace.
+# Pin the version for reproducible installs; bump when upgrading Argo CD.
+# Apply once: kubectl apply -k k8s/argocd
+# Order: upstream install (namespace + CRDs + controllers) then GitOps Application.
+# If Application shows ComparisonError "authentication required" for Git: the repo is private or
+# GitHub requires credentials — add a repository Secret (see github-repository-secret.yaml.example).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Upstream install.yaml omits metadata.namespace on namespaced objects; it assumes
+# `kubectl apply -n argocd`. `kubectl apply -k` does not set -n, so without this,
+# Deployments/Services/etc. land in `default` and `kubectl get -n argocd` looks empty.
+namespace: argocd
+
+resources:
+  # Must exist before any namespaced object (some clients apply locals before remote blob).
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v2.13.3/manifests/install.yaml
+  - application.yaml
+
+# Drop upstream NetworkPolicies (see patches/delete-networkpolicies.yaml). After upgrading,
+# remove any previously applied policies once: kubectl delete networkpolicy -n argocd --all
+patches:
+  - path: patches/delete-networkpolicies.yaml

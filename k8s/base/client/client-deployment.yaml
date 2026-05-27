@@ -1,0 +1,230 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-python-client
+  namespace: kafka
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka-python-client
+  template:
+    metadata:
+      labels:
+        app: kafka-python-client
+    spec:
+      containers:
+      # Producer/consumer pair for test-topic (baseline load)
+      - name: producer
+        image: python:3.11-slim
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka.kafka:9092"
+        - name: SCHEMA_REGISTRY_URL
+          value: "http://schema-registry:8081"
+        - name: KAFKA_TOPIC
+          value: "test-topic"
+        - name: KAFKA_BATCH_SIZE
+          value: "40"
+        - name: KAFKA_PAYLOAD_KB
+          value: "2"
+        - name: KAFKA_MESSAGE_INTERVAL_SEC
+          value: "0.02"
+        - name: KAFKA_STATS_EVERY
+          value: "10000"
+        command:
+        - sh
+        - -c
+        - |
+          pip install --no-cache-dir -r /app/requirements.txt && \
+          python /app/register_avro_schema_once.py && \
+          python /app/producer.py
+        volumeMounts:
+        - name: client-code
+          mountPath: /app
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+      - name: consumer
+        image: python:3.11-slim
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka.kafka:9092"
+        - name: SCHEMA_REGISTRY_URL
+          value: "http://schema-registry:8081"
+        - name: KAFKA_TOPIC
+          value: "test-topic"
+        - name: KAFKA_GROUP_ID
+          value: "kafka-python-client-group"
+        command:
+        - sh
+        - -c
+        - |
+          pip install --no-cache-dir -r /app/requirements.txt && \
+          python /app/register_avro_schema_once.py && \
+          python /app/consumer.py
+        volumeMounts:
+        - name: client-code
+          mountPath: /app
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+
+      # Higher-throughput producer/consumer on hot-topic
+      - name: producer-hot
+        image: python:3.11-slim
+        env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka.kafka:9092"
+        - name: SCHEMA_REGISTRY_URL
+          value: "http://schema-registry:8081"
+        - name: KAFKA_TOPIC
+          value: "hot-topic"
+        - name: KAFKA_BATCH_SIZE
+          value: "250"
+        - name: KAFKA_PAYLOAD_KB
+          value: "12"
+        - name: KAFKA_STATS_EVERY
+          value: "50000"
+        - name: KAFKA_LINGER_MS
+          value: "20"
+        - name: KAFKA_BATCH_BYTES
+          value: "393216"
+        - name: KAFKA_QUEUE_MAX_MESSAGES
+          value: "25000"
+        - name: KAFKA_QUEUE_BUFFER_KBYTES
+          value: "114688"
+        command:
+        - sh
+        - -c
+        - |
+          pip install --no-cache-dir -r /app/requirements.txt && \
+          python /app/register_avro_schema_once.py && \
+          python /app/producer.py --sleep-ms 8
+        volumeMounts:
+        - name: client-code
+          mountPath: /app
+        resources:
+          requests:
+            cpu: "300m"
+            memory: "512Mi"
+          limits:
+            cpu: "1500m"
+            memory: "1536Mi"
+
+      - name: consumer-hot
+        image: python:3.11-slim
+        env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka.kafka:9092"
+        - name: SCHEMA_REGISTRY_URL
+          value: "http://schema-registry:8081"
+        - name: KAFKA_TOPIC
+          value: "hot-topic"
+        - name: KAFKA_GROUP_ID
+          value: "hot-group"
+        - name: KAFKA_CONSUMER_STATS_EVERY
+          value: "25000"
+        - name: KAFKA_LOG_PREVIEW_CHARS
+          value: "96"
+        - name: KAFKA_ENABLE_AUTO_COMMIT
+          value: "false"
+        - name: KAFKA_COMMIT_EVERY_MESSAGES
+          value: "40"
+        - name: KAFKA_FETCH_MESSAGE_MAX_BYTES
+          value: "524288"
+        - name: KAFKA_MAX_PARTITION_FETCH_BYTES
+          value: "262144"
+        - name: KAFKA_QUEUED_MAX_MESSAGES_KBYTES
+          value: "2048"
+        command:
+        - sh
+        - -c
+        - |
+          pip install --no-cache-dir -r /app/requirements.txt && \
+          python /app/register_avro_schema_once.py && \
+          python /app/consumer.py
+        volumeMounts:
+        - name: client-code
+          mountPath: /app
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "1200m"
+            memory: "2048Mi"
+
+      # Low-rate producer/consumer on cold-topic
+      - name: producer-cold
+        image: python:3.11-slim
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka.kafka:9092"
+        - name: SCHEMA_REGISTRY_URL
+          value: "http://schema-registry:8081"
+        - name: KAFKA_TOPIC
+          value: "cold-topic"
+        command:
+        - sh
+        - -c
+        - |
+          pip install --no-cache-dir -r /app/requirements.txt && \
+          python /app/register_avro_schema_once.py && \
+          python /app/producer.py --sleep-ms 1000
+        volumeMounts:
+        - name: client-code
+          mountPath: /app
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "128Mi"
+          limits:
+            cpu: "200m"
+            memory: "256Mi"
+
+      - name: consumer-cold
+        image: python:3.11-slim
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka.kafka:9092"
+        - name: SCHEMA_REGISTRY_URL
+          value: "http://schema-registry:8081"
+        - name: KAFKA_TOPIC
+          value: "cold-topic"
+        - name: KAFKA_GROUP_ID
+          value: "cold-group"
+        command:
+        - sh
+        - -c
+        - |
+          pip install --no-cache-dir -r /app/requirements.txt && \
+          python /app/register_avro_schema_once.py && \
+          python /app/consumer.py
+        volumeMounts:
+        - name: client-code
+          mountPath: /app
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "128Mi"
+          limits:
+            cpu: "200m"
+            memory: "256Mi"
+      volumes:
+      - name: client-code
+        configMap:
+          name: kafka-python-client-code
+

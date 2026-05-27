@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: zookeeper-config
+  namespace: kafka
+data:
+  zoo.cfg: |
+    tickTime=2000
+    dataDir=/data
+    dataLogDir=/datalog
+    clientPort=2181
+    initLimit=5
+    syncLimit=2
+    maxClientCnxns=60
+    autopurge.snapRetainCount=3
+    autopurge.purgeInterval=1
+

@@ -1,0 +1,15 @@
+# ResourceQuota for the kafka namespace so pods can request enough CPU/memory
+# (Prometheus, Grafana, Kafka brokers, Zookeeper, etc.)
+# limits.cpu must allow brief overlap during RollingUpdates (old + new pod), or
+# Deployments like kafka-python-client will fail FailedCreate / progress deadline.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: kafka-quota
+  namespace: kafka
+spec:
+  hard:
+    requests.cpu: "24"
+    requests.memory: 40Gi
+    limits.cpu: "60"
+    limits.memory: 80Gi

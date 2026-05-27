@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: kafka
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+      evaluation_interval: 30s
+
+    scrape_configs:
+      # Discover Kafka JMX exporters via the kafka-metrics Service endpoints (no DNS needed)
+      - job_name: 'kafka-jmx'
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names: [kafka]
+        relabel_configs:
+          # Only scrape the kafka-metrics service endpoints
+          - source_labels: [__meta_kubernetes_service_name]
+            action: keep
+            regex: kafka-metrics
+          # One target per Service port — keep only the metrics port (drops 9092/9999 if present on same Service)
+          - source_labels: [__meta_kubernetes_endpoint_port_name]
+            action: keep
+            regex: metrics
+          # __address__ is already endpoint_ip:port from discovery; ensure port 5555
+          - source_labels: [__meta_kubernetes_endpoint_ip]
+            action: replace
+            regex: (.+)
+            replacement: '${1}:5555'
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+
+      # Istio sidecar metrics — use prometheus.io/port + path from injection (merged metrics often :15020)
+      - job_name: 'istio-envoy-stats'
+        metrics_path: /stats/prometheus
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [kafka, istio-system, istio-kiali, default]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+          # istiod uses /metrics on :15014, not Envoy /stats/prometheus — avoid duplicate scrape + 404s
+          - source_labels: [__meta_kubernetes_pod_name]
+            action: drop
+            regex: "^istiod.*"
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: '${1}:${2}'
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+
+      # Istio control plane (istio_build, pilot_* metrics, etc.)
+      - job_name: 'istiod'
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names: [istio-system]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            action: keep
+            regex: istiod
+          - source_labels: [__meta_kubernetes_endpoint_port_name]
+            action: keep
+            regex: http-monitoring
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace

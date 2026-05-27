@@ -1,0 +1,182 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jmx-exporter-kafka-config
+  namespace: kafka
+data:
+  config.yaml: |
+    lowercaseOutputName: true
+    hostPort: "127.0.0.1:9999"
+    rules:
+      # 1) Messages in per topic
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=MessagesInPerSec, topic=(.+)><>OneMinuteRate'
+        name: kafka_messages_in_per_sec
+        type: GAUGE
+        labels:
+          topic: "$1"
+
+      # 2) Bytes in/out per topic
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=BytesInPerSec, topic=(.+)><>OneMinuteRate'
+        name: kafka_bytes_in_per_sec
+        type: GAUGE
+        labels:
+          topic: "$1"
+
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=BytesOutPerSec, topic=(.+)><>OneMinuteRate'
+        name: kafka_bytes_out_per_sec
+        type: GAUGE
+        labels:
+          topic: "$1"
+
+      # 4) Offline partitions & under-replicated partitions
+      - pattern: 'kafka.controller<type=KafkaController, name=OfflinePartitionsCount><>Value'
+        name: kafka_offline_partitions
+        type: GAUGE
+
+      - pattern: 'kafka.server<type=ReplicaManager, name=UnderReplicatedPartitions><>Value'
+        name: kafka_under_replicated_partitions
+        type: GAUGE
+
+      # 5) Active controller
+      - pattern: 'kafka.controller<type=KafkaController, name=ActiveControllerCount><>Value'
+        name: kafka_active_controller_count
+        type: GAUGE
+
+      # 6) Partition count (per topic)
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=PartitionCount, topic=(.+)><>Value'
+        name: kafka_topic_partitions
+        type: GAUGE
+        labels:
+          topic: "$1"
+
+      # 7) Replica fetcher lag
+      - pattern: 'kafka.server<type=FetcherLagMetrics, name=ConsumerLag, clientId=([^,]+), topic=([^,]+), partition=([^,]+)><>Value'
+        name: kafka_replica_fetcher_lag
+        type: GAUGE
+        labels:
+          client_id: "$1"
+          topic: "$2"
+          partition: "$3"
+
+      # 8) Failed requests per topic
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=FailedFetchRequestsPerSec, topic=(.+)><>OneMinuteRate'
+        name: kafka_failed_fetch_requests_per_sec
+        type: GAUGE
+        labels:
+          topic: "$1"
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=FailedProduceRequestsPerSec, topic=(.+)><>OneMinuteRate'
+        name: kafka_failed_produce_requests_per_sec
+        type: GAUGE
+        labels:
+          topic: "$1"
+
+      # 9) Replication bytes in/out (cluster-wide)
+      # Your JMX beans don't have a topic=... dimension for these,
+      # so we expose aggregated replication traffic without a topic label.
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=ReplicationBytesInPerSec><>OneMinuteRate'
+        name: kafka_replication_bytes_in_per_sec
+        type: GAUGE
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=ReplicationBytesOutPerSec><>OneMinuteRate'
+        name: kafka_replication_bytes_out_per_sec
+        type: GAUGE
+
+      # 11) Replica manager
+      - pattern: 'kafka.server<type=ReplicaManager, name=(.+)><>Value'
+        name: kafka_replica_manager
+        type: GAUGE
+        labels:
+          attribute: "$1"
+
+      # 12) Log flush stats
+      - pattern: 'kafka.log<type=LogFlushStats, name=(.+)><>Count'
+        name: kafka_log_flush
+        type: COUNTER
+        labels:
+          attribute: "$1"
+      - pattern: 'kafka.log<type=LogFlushStats, name=(.+)><>(\w+)'
+        name: kafka_log_flush_stats
+        type: GAUGE
+        labels:
+          attribute: "$1"
+          stat: "$2"
+
+      # 13) Controller stats
+      - pattern: 'kafka.controller<type=ControllerStats, name=(.+)><>(\w+Rate)'
+        name: kafka_controller_stats
+        type: GAUGE
+        labels:
+          attribute: "$1"
+          stat: "$2"
+      - pattern: 'kafka.controller<type=ControllerStats, name=(.+)><>(\w+TimeMs)'
+        name: kafka_controller_stats_ms
+        type: GAUGE
+        labels:
+          attribute: "$1"
+          stat: "$2"
+
+      # 14) Session (connections)
+      - pattern: 'kafka.server<type=SessionExpireListener, name=(.+)><>(\w+)'
+        name: kafka_session
+        type: GAUGE
+        labels:
+          attribute: "$1"
+          stat: "$2"
+
+      # 15) Network processor
+      - pattern: 'kafka.network<type=RequestChannel, name=(.+)><>Value'
+        name: kafka_request_channel
+        type: GAUGE
+        labels:
+          attribute: "$1"
+
+      # 16) JVM memory
+      - pattern: 'java.lang<type=Memory, heap=(.+)><>(\w+)'
+        name: jvm_memory_bytes
+        type: GAUGE
+        labels:
+          area: "$1"
+          type: "$2"
+      - pattern: 'java.lang<type=Memory><>HeapMemoryUsage'
+        name: jvm_memory_heap_usage
+        type: GAUGE
+      - pattern: 'java.lang<type=Memory><>NonHeapMemoryUsage'
+        name: jvm_memory_nonheap_usage
+        type: GAUGE
+
+      # 17) JVM GC time and count
+      - pattern: 'java.lang<type=GarbageCollector, name=(.+)><>CollectionTime'
+        name: jvm_gc_collection_time_ms
+        type: COUNTER
+        labels:
+          gc: "$1"
+      - pattern: 'java.lang<type=GarbageCollector, name=(.+)><>CollectionCount'
+        name: jvm_gc_collection_count
+        type: COUNTER
+        labels:
+          gc: "$1"
+
+      # 18) JVM threads
+      - pattern: 'java.lang<type=Threading><>(\w+)'
+        name: jvm_threads
+        type: GAUGE
+        labels:
+          attribute: "$1"
+
+      # 19) JVM OS / runtime
+      - pattern: 'java.lang<type=OperatingSystem><>(\w+)'
+        name: jvm_os
+        type: GAUGE
+        labels:
+          attribute: "$1"
+      - pattern: 'java.lang<type=Runtime><>(\w+)'
+        name: jvm_runtime
+        type: GAUGE
+        labels:
+          attribute: "$1"
+
+      # 20) Fallback: expose everything else generically
+      - pattern: '.*'
+        name: jmx_metric
+        labels:
+          mbean: "$0"
+        type: GAUGE

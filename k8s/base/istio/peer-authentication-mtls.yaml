@@ -1,0 +1,10 @@
+# Namespace-wide STRICT mTLS: all inbound to workloads in kafka must use Istio mTLS
+# (including Prometheus → Envoy metrics, when the scraper has a sidecar — no plaintext exception).
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: kafka-mtls
+  namespace: kafka
+spec:
+  mtls:
+    mode: STRICT

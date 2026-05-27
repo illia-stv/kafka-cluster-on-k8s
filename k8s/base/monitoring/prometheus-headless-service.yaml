@@ -1,0 +1,14 @@
+# Headless Service required for StatefulSet stable network identity (prometheus-0.prometheus-headless.kafka...)
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-headless
+  namespace: kafka
+spec:
+  clusterIP: None
+  selector:
+    app: prometheus
+  ports:
+    - port: 9090
+      targetPort: 9090
+      name: http

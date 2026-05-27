@@ -1,0 +1,140 @@
+{
+  "id": null,
+  "uid": "kafka-ingress-egress",
+  "title": "Kafka Ingress & Egress",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Total ingress (bytes/s)",
+      "description": "Bytes written to brokers (produce + replication in)",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(avg_over_time(kafka_bytes_in_per_sec{topic!=\"__consumer_offsets\"}[2m])) + sum(avg_over_time(kafka_replication_bytes_in_per_sec[2m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Total egress (bytes/s)",
+      "description": "Bytes read from brokers (fetch + replication out)",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(avg_over_time(kafka_bytes_out_per_sec{topic!=\"__consumer_offsets\"}[2m])) + sum(avg_over_time(kafka_replication_bytes_out_per_sec[2m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Messages ingress (msg/s)",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(avg_over_time(kafka_messages_in_per_sec{topic!=\"__consumer_offsets\"}[2m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Ingress vs egress ratio",
+      "description": "Bytes in / bytes out (1 = balanced)",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(avg_over_time(kafka_bytes_in_per_sec{topic!=\"__consumer_offsets\"}[2m])) / (sum(avg_over_time(kafka_bytes_out_per_sec{topic!=\"__consumer_offsets\"}[2m])) + 1e-9)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Ingress: client bytes in/s by topic",
+      "description": "Produce traffic per topic",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "sum by (topic) (avg_over_time(kafka_bytes_in_per_sec{topic!=\"__consumer_offsets\"}[2m]))",
+          "legendFormat": "{{topic}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Egress: client bytes out/s by topic",
+      "description": "Consume traffic per topic",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "sum by (topic) (avg_over_time(kafka_bytes_out_per_sec{topic!=\"__consumer_offsets\"}[2m]))",
+          "legendFormat": "{{topic}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Ingress: replication bytes in/s by topic",
+      "description": "Replication traffic into brokers",
+      "gridPos": { "x": 0, "y": 11, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "sum(avg_over_time(kafka_replication_bytes_in_per_sec[2m])) or vector(0)",
+          "legendFormat": "{{topic}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Egress: replication bytes out/s by topic",
+      "description": "Replication traffic out of brokers",
+      "gridPos": { "x": 12, "y": 11, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "sum(avg_over_time(kafka_replication_bytes_out_per_sec[2m])) or vector(0)",
+          "legendFormat": "{{topic}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Ingress vs egress by pod",
+      "description": "Bytes in (produce) and bytes out (fetch) per broker",
+      "gridPos": { "x": 0, "y": 18, "w": 24, "h": 7 },
+      "targets": [
+        {
+          "expr": "sum by (pod) (avg_over_time(kafka_bytes_in_per_sec{topic!=\"__consumer_offsets\"}[2m]))",
+          "legendFormat": "{{pod}} in",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (pod) (avg_over_time(kafka_bytes_out_per_sec{topic!=\"__consumer_offsets\"}[2m]))",
+          "legendFormat": "{{pod}} out",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Messages in/s by topic",
+      "gridPos": { "x": 0, "y": 25, "w": 24, "h": 6 },
+      "targets": [
+        {
+          "expr": "sum by (topic) (avg_over_time(kafka_messages_in_per_sec{topic!=\"__consumer_offsets\"}[2m]))",
+          "legendFormat": "{{topic}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
